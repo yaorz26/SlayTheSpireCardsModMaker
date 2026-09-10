@@ -4,6 +4,8 @@ obj/
 
 # Local user data / cache
 data/
+projects/
+projects.json
 
 # Release artifacts
 blank_release/
