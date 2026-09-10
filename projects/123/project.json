@@ -1,0 +1,12 @@
+{
+  "Name": "123",
+  "Cards": [
+    {
+      "CardId": "CARD.EW-KA_ZI_DAI_ER_DE_XI_WANG",
+      "ModelType": "EW.EWCode.Cards.KaZiDaiErDeXiWang",
+      "Title": "卡兹戴尔的希望",
+      "ImageFile": "EW_KA_ZI_DAI_ER_DE_XI_WANG.png",
+      "AncientStyle": false
+    }
+  ]
+}

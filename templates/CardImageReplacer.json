@@ -1,0 +1,11 @@
+{
+  "id": "CardImageReplacer",
+  "name": "Card Image Replacer",
+  "author": "local",
+  "description": "Configurable local card portrait replacement mod for Slay the Spire 2.",
+  "version": "0.1.0",
+  "has_pck": false,
+  "has_dll": true,
+  "dependencies": [],
+  "affects_gameplay": false
+}
