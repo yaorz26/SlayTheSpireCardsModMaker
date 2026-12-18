@@ -1,60 +1,55 @@
 # CardImageModMaker
 
-这是一个给新手使用的卡图 Mod 制作辅助工具。
+在 Windows 上为《杀戮尖塔 2》更换卡图，给单张卡设置先古样式，并导出可分享的独立 Mod。v1.1.0 已用游戏 v0.115.0 测试。
 
-## 使用流程
+[下载最新版本](https://github.com/yaorz26/SlayTheSpireCardsModMaker/releases/latest/download/CardImageModMaker.zip) · [视频教程](https://www.bilibili.com/video/BV1cpju6TE7p/)
 
-1. 把整个 `CardImageModMaker` 文件夹放在游戏目录内。
-2. 运行 `CardImageModMaker.exe`。
-3. 点击“新建/更新卡名文件”。
-4. 如果提示没有卡名文件，请启动一次游戏，进入主菜单或牌库后关闭游戏，再点一次“新建/更新卡名文件”。
-5. 点击“新建项目”，项目名只能使用英文、数字和下划线。
-6. 进入项目后搜索卡牌，选择卡牌，点击“选择图片”。
-7. 如果希望该卡显示为先古卡样式，勾选“先古卡样式”。
-8. 点击“确认修改”保存本次卡图和先古设置。如需撤销某张卡的替换，搜索并选中它后点击“移出当前卡图”。
-9. 点击“导出项目包”。
+## 从旧版升级
 
-导出后会在项目目录的 `release` 文件夹里生成文件夹和压缩包：
+**已有项目不需要重做，但要用新版重新导出。** 单独更新制作工具不会修改已安装的 Mod。
 
-```text
-ProjectName/
-  ProjectName.json
-  ProjectName.pck
-  ProjectName.dll          ← 用于保证所有卡牌视图显示本项目卡图
+1. 关闭游戏和工具，备份旧工具目录下的 `projects` 文件夹和 `projects.json`。只有 `projects` 也可以，工具会扫描其中的 `project.json`。
+2. 将新版压缩包解压到游戏根目录，把备份复制到新工具目录。请一并更新 `templates`，只换 exe 仍会导出旧版运行时。
+3. 按下方步骤更新卡名文件。进入每个旧项目，点「导出项目包」，用新包替换游戏 `Mods` 中的同名旧包。检查是否还装着重复的本地或工坊版本。
+4. 重启游戏。若把 Mod 分享给了其他玩家，请将重新导出的压缩包发给他们。
 
-ProjectName.zip
+## 第一次使用
+
+1. 从 Releases 下载 `CardImageModMaker.zip`，解压后确认 `CardImageModMaker` 文件夹与 `SlayTheSpire2.exe` 在同一级。Windows x64 版已包含 .NET 运行时。
+2. 打开 `CardImageModMaker.exe`，点击「新建/更新卡名文件」。工具会安装或更新 `Mods/CardsReader`。
+3. 启动游戏，确认已允许加载模组并启用 CardsReader。若刚启用，请重启游戏。等主菜单加载完毕后退出，再点一次「新建/更新卡名文件」。游戏更新或增减卡牌 Mod 后也可这样刷新。
+4. 点「新建项目」。项目名可用英文、数字和下划线，会同时用作 Mod ID。进入项目后按中文名、英文类型名或 `CARD.ID` 搜索，同名卡可查看右侧详细 ID 来区分职业。
+5. 选择卡牌和图片，按需勾选「先古卡样式」，点「确认修改」。支持 PNG、JPG、JPEG、WebP。普通卡适合横图，先古卡适合竖图，游戏会居中裁剪。
+6. 点「导出项目包」，将 `projects/项目名/release/项目名.zip` 分享给其他玩家，或解压到游戏 `Mods` 目录。确保 `Mods/项目名/` 下有同名的 JSON、PCK 和 DLL 三个文件。启用后重启游戏。
+7. 要撤销某张卡的替换，选中它，点击「移出当前卡图」，再重新导出和安装。
+
+## 黯淡匕首
+
+搜索「黯淡匕首」可以分别设置以下三个阶段的图片与样式。
+
+| 条目 | 升级等级 |
+| --- | --- |
+| 黯淡匕首 | 初始至 +2 |
+| 精致匕首 | +3 至 +5 |
+| 无瑕匕首 | +6 及以上 |
+
+独立运行时，没设置的升级阶段沿用基础图和样式。没有基础图时，未设置的阶段保留游戏原图。
+
+## 其他卡图 Mod 与 SkinChanger
+
+- 独立包无需制作工具、CardsReader 或其他前置 Mod。多个不同项目可以共存，建议避免在多个独立包中同时替换同一张卡。
+- 使用 SkinChanger 时，将它排在卡图包之前，按提示重启。新版包提供 `framed_card_project.json`，可在切换器中调整卡图优先级或为单张卡选回原版。
+- **已知限制**　实测 SkinChanger 1.0.44 接管后，按卡牌类型选择图片，只读取匕首基础图。需要分阶段换图时，请停用切换器并重启，使用导出包自带的运行时。
+
+## 开发和测试
+
+工具把每张图片编码为项目自己的 Godot 纹理，写入 PCK。随包 DLL 处理普通、高清检视和先古布局。先古样式只影响显示，卡牌的实际稀有度保持不变。读卡组件在游戏完成模型预加载后写出 `CardsReader.card_ids.txt`。
+
+在 Windows 上安装 .NET 9 SDK，在项目根目录用 PowerShell 执行以下命令。常规构建使用仓库中的模板，无需游戏文件。
+
+```powershell
+dotnet run --project tests/CardImageModMaker.Tests.csproj -c Release
+./publish.ps1
 ```
 
-把压缩包交给其他人即可。解压到游戏的 `Mods` 目录即可使用。
-导出的项目包是独立运行包，不需要同时安装 `CardImageModMaker`、`Mods/CardsReader` 或旧版 `Mods/CardImageReplacer`。
-
-## 更新工具
-
-当你需要升级 `CardImageModMaker` 到新版本时，可以保留已有的项目数据：
-
-1. **备份项目数据**：把 `CardImageModMaker` 文件夹里的 `projects` 文件夹和 `projects.json` 文件复制出来备份。
-2. **下载新版本**：下载新版本的 `CardImageModMaker`，替换整个工具文件夹。
-3. **恢复项目数据**：将备份的 `projects` 文件夹和 `projects.json` 复制回新的 `CardImageModMaker` 文件夹内。
-4. **重新导出**：启动工具，进入各项目，点击"导出项目包"重新生成即可。新导出的包会使用直接资源替换和项目专属运行时贴图，保证卡牌抬起、预览等场景保持一致。
-
-> 注意：`data` 文件夹（卡名缓存）不需要备份，启动工具后重新点击"新建/更新卡名文件"即可重建。
->
-> 旧版工具导出的 mod 包（包含 `CardImageReplacer.dll`）如果仍在 `Mods` 目录中，建议先删除再安装新版导出的包，避免重复加载。
-
-## 导出方式说明
-
-本工具使用**直接资源替换**方式生成卡图 mod：
-
-- 卡图图片被编码为 Godot 引擎的 `.ctex` 纹理格式，放入 PCK 资源包的 `.godot/imported/` 路径下，直接覆盖游戏原始卡图资源。
-- 每张卡还会保留一份项目专属纹理，随包内运行时一起用于卡牌抬起、预览和节点复用等场景，避免与其他卡图 Mod 使用同一游戏资源路径时串图。
-- 导出时会附带精简运行时 DLL：它只为本项目中已替换的卡图返回项目专属纹理，并处理先古卡 UI。
-
-## 注意
-
-- 多个不同项目包可以同时启用；如果多个包替换同一张卡，最终显示结果取决于游戏/模组加载顺序，建议同一张卡只放在一个包里。
-- 图片支持 `.png`、`.jpg`、`.jpeg`、`.webp`。
-- 工具会在自身目录创建 `data`、`projects`、`projects.json`，这些是你的本地项目数据。
-- "新建/更新卡名文件"会在游戏 `Mods/CardsReader` 不存在时安装一个只读辅助组件，用来让游戏导出 `CardsReader.card_ids.txt`。这个目录只是给制作工具收集卡牌 ID 用的辅助组件，不是你最终导出的项目包。
-- 工具目录里的 `templates/CardImageDirectReplacer.dll` 是卡图一致性与先古卡 UI 的运行时代码模板。导出时工具会把它复制成 `ProjectName.dll`。
-- 导出的项目包会使用你的项目名作为 mod id、文件名、PCK 资源根和 DLL 内部程序集名，所以多个由本工具导出的不同项目包可以同时加载。
-- 旧版工具（v0.x）导出的包使用的是 Harmony 补丁方式；新版（v1.x）使用直接资源替换方式。如果同时启用了新旧版本的包，旧版包的 Harmony 补丁会对所有卡牌产生额外运行时开销，建议统一用新版工具重新导出。
+需要修改读卡组件或导出运行时时，编辑 `runtime` 下的源码，将环境变量 `STS2_DIR` 设为本机游戏根目录，执行 `./publish.ps1 -RebuildTemplates`。更新源码时请同步提交 `templates` 下的两个新 DLL。发布包位于 `blank_release/CardImageModMaker.zip`。

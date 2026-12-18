@@ -100,14 +100,20 @@ internal static partial class ProjectService
         Directory.CreateDirectory(imagesDir);
 
         var baseName = MakeImageBaseName(card);
-        foreach (var oldFile in Directory.EnumerateFiles(imagesDir, $"{baseName}.*"))
-        {
-            File.Delete(oldFile);
-        }
-
         var imageFile = $"{baseName}{extension}";
         var targetPath = Path.Combine(imagesDir, imageFile);
-        File.Copy(sourceImagePath, targetPath, overwrite: true);
+        if (!PathsEqual(sourceImagePath, targetPath))
+        {
+            File.Copy(sourceImagePath, targetPath, overwrite: true);
+        }
+
+        foreach (var oldFile in Directory.EnumerateFiles(imagesDir, $"{baseName}.*"))
+        {
+            if (!PathsEqual(oldFile, targetPath) && ImageExtensions.Contains(Path.GetExtension(oldFile), StringComparer.OrdinalIgnoreCase))
+            {
+                File.Delete(oldFile);
+            }
+        }
 
         var entry = data.Cards.FirstOrDefault(item => string.Equals(item.CardId, card.CardId, StringComparison.OrdinalIgnoreCase));
         if (entry is null)
@@ -253,113 +259,73 @@ internal static partial class ProjectService
         return new ExportResult(packageDir, zipPath);
     }
 
-    /// <summary>
-    /// Exports the project using the direct resource replacement approach (方案C).
-    /// Card images are encoded as Godot .ctex (CompressedTexture2D) files and placed
-    /// at .godot/imported/ paths to override the game's original textures.
-    /// Corresponding .import remap files are also generated.
-    /// 
-    /// The DLL returns a project-specific portrait texture for all card views and
-    /// handles CardModel.Rarity spoofing for ancient cards.
-    /// </summary>
     internal static ExportResult ExportProjectDirect(ProjectInfo project, ProjectData data)
     {
         if (data.Cards.Count == 0)
         {
             throw new InvalidOperationException("项目中还没有任何卡图。");
         }
-
-        var releaseDir = StateStore.GetProjectReleaseDir(project);
-        var packageDir = Path.Combine(releaseDir, project.Name);
-        if (Directory.Exists(packageDir))
+        if (!IsValidProjectName(project.Name))
         {
-            Directory.Delete(packageDir, recursive: true);
+            throw new InvalidOperationException("请先将项目名改为英文、数字或下划线。");
         }
 
-        Directory.CreateDirectory(packageDir);
-
-        var manifestPath = Path.Combine(packageDir, $"{project.Name}.json");
-        var pckPath = Path.Combine(packageDir, $"{project.Name}.pck");
-
-        // Always include the DLL (handles portrait replacement + ancient UI spoofing)
         RequireTemplate(AppPaths.TemplateDirectDllPath, "CardImageDirectReplacer.dll 模板");
-        var dllPath = Path.Combine(packageDir, $"{project.Name}.dll");
-        DllAssemblyNameWriter.WriteWithAssemblyName(AppPaths.TemplateDirectDllPath, dllPath, project.Name);
-
-        var tmpReplacementsPath = Path.Combine(packageDir, "card_replacements.json.tmp");
-        File.WriteAllText(tmpReplacementsPath, BuildDirectCardReplacements(project, data),
-            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-
-        File.WriteAllText(manifestPath, BuildDirectManifest(project, hasDll: true),
-            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-
-        var imagesDir = StateStore.GetProjectImagesDir(project);
-        var tempDir = Path.Combine(Path.GetTempPath(), $"cte_{project.Name}_{Guid.NewGuid():N}");
-        Directory.CreateDirectory(tempDir);
-
+        var releaseDir = StateStore.GetProjectReleaseDir(project);
+        Directory.CreateDirectory(releaseDir);
+        var packageDir = Path.Combine(releaseDir, project.Name);
+        var zipPath = packageDir + ".zip";
+        var workDir = Directory.CreateTempSubdirectory("CardImageModMaker_").FullName;
         try
         {
-            var entries = new List<PckFileEntry>();
+            var output = Path.Combine(workDir, project.Name);
+            Directory.CreateDirectory(output);
+            var prefix = Path.Combine(output, project.Name);
+            DllAssemblyNameWriter.WriteWithAssemblyName(AppPaths.TemplateDirectDllPath, prefix + ".dll", project.Name);
+            File.WriteAllText(prefix + ".json", BuildDirectManifest(project));
 
-            // Add card_replacements.json (read by the DLL)
-            entries.Add(new PckFileEntry(tmpReplacementsPath,
-                $"{project.Name}/generated/card_replacements.json"));
+            // Both the standalone runtime and SkinChanger read this declaration.
+            var config = Path.Combine(workDir, "framed_card_project.json");
+            File.WriteAllText(config, BuildDirectCardReplacements(project, data));
+            var entries = new List<PckFileEntry>
+            {
+                new(config, $"{project.Name}/generated/framed_card_project.json"),
+            };
 
             foreach (var card in data.Cards)
             {
-                var imagePath = Path.Combine(imagesDir, card.ImageFile);
+                var imagePath = GetImagePath(project, card);
                 if (!File.Exists(imagePath))
                 {
                     throw new FileNotFoundException($"项目图片不存在：{card.ImageFile}", imagePath);
                 }
-
                 if (string.IsNullOrWhiteSpace(card.ModelType))
                 {
-                    throw new InvalidOperationException(
-                        $"卡牌 {card.Title} ({card.CardId}) 缺少 ModelType 信息，无法生成资源路径。");
+                    throw new InvalidOperationException($"卡牌 {card.Title} ({card.CardId}) 缺少 ModelType 信息。");
                 }
 
-                // Generate .ctex texture file. The original resource path covers the
-                // game's default loading path, while the project-specific path is used
-                // by the runtime fallback below. The latter cannot be shadowed by a
-                // different mod replacing the same game card resource.
-                var importResourcePath = CteWriter.GetImportResourcePath(card.ModelType);
-                var tempCtePath = Path.Combine(tempDir, Path.GetFileName(importResourcePath));
-
-                var cteData = CteWriter.EncodeToCte(imagePath, out _, out _);
-                File.WriteAllBytes(tempCtePath, cteData);
-
-                entries.Add(new PckFileEntry(tempCtePath, importResourcePath));
-                entries.Add(new PckFileEntry(tempCtePath, GetBundledTextureResourcePath(project, card)));
-
-                // Generate .import remap file
-                var importFilePath = CteWriter.GetImportFilePath(card.ModelType);
-                var importFileContent = CteWriter.GenerateImportFileContent(card.ModelType);
-                var tempImportPath = Path.Combine(tempDir, Path.GetFileName(importFilePath));
-                File.WriteAllText(tempImportPath, importFileContent, new UTF8Encoding(false));
-
-                entries.Add(new PckFileEntry(tempImportPath, importFilePath));
+                // Different upgrade stages can share a model, but never a temporary texture.
+                var texture = Path.Combine(workDir, $"{entries.Count}.ctex");
+                File.WriteAllBytes(texture, CteWriter.EncodeToCte(imagePath, out _, out _));
+                entries.Add(new PckFileEntry(texture, GetBundledTextureResourcePath(project, card)));
             }
 
-            PckWriter.Write(pckPath, entries);
+            PckWriter.Write(prefix + ".pck", entries);
+            var tempZip = Path.Combine(workDir, project.Name + ".zip");
+            ZipFile.CreateFromDirectory(output, tempZip, CompressionLevel.Optimal, includeBaseDirectory: true);
 
-            var zipPath = Path.Combine(releaseDir, $"{project.Name}.zip");
-            if (File.Exists(zipPath))
+            // Keep the previous export usable if decoding or encoding a new image failed.
+            Directory.CreateDirectory(packageDir);
+            foreach (var file in Directory.EnumerateFiles(output))
             {
-                File.Delete(zipPath);
+                File.Copy(file, Path.Combine(packageDir, Path.GetFileName(file)), overwrite: true);
             }
-
-            ZipFile.CreateFromDirectory(packageDir, zipPath, CompressionLevel.Optimal, includeBaseDirectory: true);
+            File.Move(tempZip, zipPath, overwrite: true);
             return new ExportResult(packageDir, zipPath);
         }
         finally
         {
-            try
-            {
-                if (tmpReplacementsPath is not null) File.Delete(tmpReplacementsPath);
-                Directory.Delete(tempDir, recursive: true);
-            }
-            catch { /* best effort */ }
+            Directory.Delete(workDir, recursive: true);
         }
     }
 
@@ -390,7 +356,7 @@ internal static partial class ProjectService
         }) + Environment.NewLine;
     }
 
-    private static string BuildDirectManifest(ProjectInfo project, bool hasDll = false)
+    private static string BuildDirectManifest(ProjectInfo project)
     {
         var root = new JsonObject
         {
@@ -398,7 +364,8 @@ internal static partial class ProjectService
             ["name"] = project.Name,
             ["pck_name"] = project.Name,
             ["has_pck"] = true,
-            ["has_dll"] = hasDll,
+            ["has_dll"] = true,
+            ["version"] = "1.1.0",
             ["affects_gameplay"] = false,
             ["dependencies"] = new JsonArray(),
         };
@@ -412,31 +379,30 @@ internal static partial class ProjectService
 
     private static string BuildDirectCardReplacements(ProjectInfo project, ProjectData data)
     {
-        var cards = new JsonArray();
-        foreach (var card in data.Cards.OrderBy(c => c.Title, StringComparer.CurrentCultureIgnoreCase))
+        var entries = new JsonArray();
+        var variants = new JsonArray();
+        foreach (var card in data.Cards.OrderBy(c => c.CardId, StringComparer.OrdinalIgnoreCase))
         {
             var entry = new JsonObject
             {
                 ["cardId"] = card.ModelType,
                 ["uiMode"] = card.AncientStyle ? "Ancient" : "Normal",
                 ["image"] = $"res://{GetBundledTextureResourcePath(project, card)}",
-                ["frame"] = "",
-                ["frameMaterial"] = "",
-                ["bannerTexture"] = "",
-                ["bannerMaterial"] = "",
-                ["portraitBorder"] = "",
-                ["portraitBorderMaterial"] = "",
-                ["ancientTextBg"] = "",
-                ["textBackgroundMaterial"] = "",
-                ["energyIcon"] = "",
-                ["highlight"] = "",
-                ["highlightMaterial"] = "",
             };
 
-            cards.Add(entry);
+            var stage = CardVariants.Stage(card.CardId);
+            if (stage == 0)
+            {
+                entries.Add(entry);
+            }
+            else
+            {
+                entry["stage"] = stage;
+                variants.Add(entry);
+            }
         }
 
-        var root = new JsonObject { ["cards"] = cards };
+        var root = new JsonObject { ["entries"] = entries, ["variants"] = variants };
         return root.ToJsonString(new JsonSerializerOptions
         {
             WriteIndented = true,

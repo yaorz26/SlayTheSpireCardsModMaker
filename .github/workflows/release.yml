@@ -1,0 +1,31 @@
+name: Publish Windows release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - name: Test project export
+        run: dotnet run --project tests/CardImageModMaker.Tests.csproj -c Release
+      - name: Package Windows x64
+        shell: pwsh
+        run: ./publish.ps1
+      - name: Publish tagged release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$env:GITHUB_REF_NAME" blank_release/CardImageModMaker.zip --verify-tag --title "CardImageModMaker $env:GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md

@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using SkiaSharp;
 
 namespace CardImageModMaker;
@@ -14,65 +12,9 @@ internal static class CteWriter
     private const uint Gst2Version = 1;
     private const uint FormatFlags = 0x0D_00_00_00u;
     private const uint AllFlags = 0xFF_FF_FF_FFu;
-    private const uint MipmapCount = 2;
-    private const uint WebPFormatMarker = 4; // Godot 4.5 CompressedTexture2D: 4 = WebP
+    private const uint DataFormat = 2;
+    private const uint PixelFormat = 4; // Image.Format.Rgba8 = 5, Rgb8 = 4
     private const int HeaderSize = 56;
-
-    /// <summary>
-    /// Computes the Godot 4.5 import hash for a card art resource.
-    /// Hash = MD5("res://generated/assets/card_art/{modelType}_card_art.png")
-    /// </summary>
-    internal static string ComputeImportHash(string modelType)
-    {
-        var sourcePath = $"res://generated/assets/card_art/{modelType}_card_art.png";
-        var hashBytes = MD5.HashData(Encoding.UTF8.GetBytes(sourcePath));
-        return Convert.ToHexString(hashBytes).ToLowerInvariant();
-    }
-
-    /// <summary>
-    /// Returns the PCK resource path for a card's imported texture (Godot 4.5 .ctex format).
-    /// Pattern: .godot/imported/{modelType}_card_art.png-{hash}.ctex
-    /// </summary>
-    internal static string GetImportResourcePath(string modelType)
-    {
-        var hash = ComputeImportHash(modelType);
-        return $".godot/imported/{modelType}_card_art.png-{hash}.ctex";
-    }
-
-    /// <summary>
-    /// Returns the .import remap file path for a card art resource.
-    /// Pattern: generated/assets/card_art/{modelType}_card_art.png.import
-    /// </summary>
-    internal static string GetImportFilePath(string modelType)
-    {
-        return $"generated/assets/card_art/{modelType}_card_art.png.import";
-    }
-
-    /// <summary>
-    /// Generates the .import file content that remaps the source PNG to the imported .ctex cache.
-    /// </summary>
-    internal static string GenerateImportFileContent(string modelType)
-    {
-        var hash = ComputeImportHash(modelType);
-        var importPath = $".godot/imported/{modelType}_card_art.png-{hash}.ctex";
-
-        return $"[remap]\n\nimporter=\"texture\"\ntype=\"CompressedTexture2D\"\n" +
-               $"uid=\"uid://{GenerateUid(modelType)}\"\n" +
-               $"path=\"res://{importPath}\"\n" +
-               "metadata={\n\"vram_texture\": false\n}\n";
-    }
-
-    /// <summary>
-    /// Generates a deterministic uid:// string for the .import file.
-    /// </summary>
-    private static string GenerateUid(string modelType)
-    {
-        var hashBytes = MD5.HashData(Encoding.UTF8.GetBytes($"uid:{modelType}"));
-        // Godot uid format: "uid://" + base32-encoded hex (lowercase, 12-13 chars)
-        var hex = Convert.ToHexString(hashBytes).ToLowerInvariant();
-        // Take first 13 chars and format as uid://xxxxxxxxxxxxx
-        return hex[..13];
-    }
 
     /// <summary>
     /// Encodes a source image (PNG/JPG/WebP) to a Godot .ctex resource byte array.
@@ -111,15 +53,15 @@ internal static class CteWriter
         // All flags
         BitConverter.TryWriteBytes(result.AsSpan(20), AllFlags);
         // Bytes 24-35: reserved (default zero)
-        // Mipmap count (2)
-        BitConverter.TryWriteBytes(result.AsSpan(36), MipmapCount);
+        // Image data format (2 = WebP)
+        BitConverter.TryWriteBytes(result.AsSpan(36), DataFormat);
         // Width (uint16 LE)
         BitConverter.TryWriteBytes(result.AsSpan(40), (ushort)width);
         // Height (uint16 LE)
         BitConverter.TryWriteBytes(result.AsSpan(42), (ushort)height);
         // Bytes 44-47: reserved (default zero)
-        // Data format (5 = WebP)
-        BitConverter.TryWriteBytes(result.AsSpan(48), WebPFormatMarker);
+        // Pixel format
+        BitConverter.TryWriteBytes(result.AsSpan(48), PixelFormat);
         // Image data size (uint32 LE)
         BitConverter.TryWriteBytes(result.AsSpan(52), (uint)data.Length);
 

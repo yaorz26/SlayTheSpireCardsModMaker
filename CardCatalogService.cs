@@ -15,6 +15,11 @@ internal static partial class CardCatalogService
             return [];
         }
 
+        return ReadCards(source);
+    }
+
+    internal static List<CardRecord> ReadCards(string source)
+    {
         var cards = new List<CardRecord>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var rawLine in File.ReadLines(source))
@@ -28,6 +33,19 @@ internal static partial class CardCatalogService
             if (seen.Add(card.CardId))
             {
                 cards.Add(card);
+                if (card.CardId == CardVariants.Dagger && card.ModelType == CardVariants.DaggerType)
+                {
+                    cards.Add(new CardRecord
+                    {
+                        CardId = CardVariants.Fine, ModelType = card.ModelType,
+                        Title = $"精致匕首（{card.Title} +3 至 +5）",
+                    });
+                    cards.Add(new CardRecord
+                    {
+                        CardId = CardVariants.Pristine, ModelType = card.ModelType,
+                        Title = $"无瑕匕首（{card.Title} +6 及以上）",
+                    });
+                }
             }
         }
 
@@ -45,19 +63,25 @@ internal static partial class CardCatalogService
         var source = AppPaths.FindGameCardIdsSource() ?? AppPaths.FindCardIdsSource();
         if (string.IsNullOrWhiteSpace(source) || !File.Exists(source) || new FileInfo(source).Length == 0)
         {
-            message = "没有找到卡名文件。请先启动一次游戏，进入主菜单或牌库后关闭游戏，再回来点击此按钮。";
+            message = "已安装 CardsReader。请在游戏中启用模组和 CardsReader，重启游戏，等主菜单加载完成后退出，再点一次更新。";
             return false;
         }
 
-        File.Copy(source, AppPaths.LocalCardIdsPath, overwrite: true);
-        var count = LoadCards().Count;
+        if (string.Equals(Path.GetFullPath(source), AppPaths.LocalCardIdsPath, StringComparison.OrdinalIgnoreCase))
+        {
+            message = "游戏尚未生成新卡名文件，已保留本地缓存。请启用 CardsReader，重启游戏并等主菜单加载完成后退出，再点一次更新。";
+            return false;
+        }
+
+        var count = ReadCards(source).Count;
         if (count == 0)
         {
             message = "卡名文件为空或格式无法识别。请启动游戏后重新更新。";
             return false;
         }
 
-        message = $"卡名文件更新成功，共读取 {count} 张卡。";
+        File.Copy(source, AppPaths.LocalCardIdsPath, overwrite: true);
+        message = $"卡名文件更新成功，共 {count} 个卡图条目（含升级形态）。";
         return true;
     }
 
@@ -142,7 +166,7 @@ internal static partial class CardCatalogService
         var gameRoot = AppPaths.FindGameRoot();
         if (string.IsNullOrWhiteSpace(gameRoot))
         {
-            return;
+            throw new InvalidOperationException("没有找到 SlayTheSpire2.exe。请将整个工具文件夹放入游戏目录后再更新。");
         }
 
         var modDir = Path.Combine(gameRoot, "Mods", "CardsReader");
@@ -156,9 +180,13 @@ internal static partial class CardCatalogService
     {
         if (!File.Exists(source))
         {
-            return;
+            throw new FileNotFoundException($"缺少 {Path.GetFileName(source)}，请重新解压完整的工具包。", source);
         }
 
+        if (File.Exists(target) && File.ReadAllBytes(source).AsSpan().SequenceEqual(File.ReadAllBytes(target)))
+        {
+            return;
+        }
         File.Copy(source, target, overwrite: true);
     }
 

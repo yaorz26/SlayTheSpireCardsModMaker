@@ -150,7 +150,7 @@ internal sealed class MainForm : Form
         SetupStatus(
             _cards.Count == 0
                 ? "未读取到卡名文件。请返回首页，点击“新建/更新卡名文件”。"
-                : $"已读取 {_cards.Count} 张卡。输入内容开始搜索。",
+                : $"已读取 {_cards.Count} 个卡图条目。输入内容开始搜索。",
             620);
     }
 
@@ -297,9 +297,9 @@ internal sealed class MainForm : Form
             var result = ProjectService.ExportProjectDirect(_currentProject, _currentProjectData);
             var hasAncient = _currentProjectData.Cards.Any(c => c.AncientStyle);
             var ancientNote = hasAncient
-                ? "\n包含先古卡样式（已附带精简 DLL 用于先古卡 UI 伪装）。"
+                ? "\n包含先古卡样式。"
                 : "";
-            var message = $"导出成功。\n\n卡图直接覆盖游戏原始资源，零运行时开销。{ancientNote}\n\n目录：{result.PackageDirectory}\n压缩包：{result.ZipPath}";
+            var message = $"导出成功。\n\n解压到游戏 Mods 目录并替换旧包，重启游戏后生效。{ancientNote}\n\n目录：{result.PackageDirectory}\n压缩包：{result.ZipPath}";
             ShowInfo(message);
             SetStatus($"导出成功：{result.ZipPath}");
         }
@@ -331,6 +331,10 @@ internal sealed class MainForm : Form
             _currentProject is null ||
             _currentProjectData is null)
         {
+            _selectedCard = null;
+            _pendingImagePath = null;
+            _selectedCardLabel!.Text = "尚未选择卡牌。";
+            LoadPreview(null);
             return;
         }
 

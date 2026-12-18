@@ -11,7 +11,7 @@ internal static class DllAssemblyNameWriter
             throw new InvalidOperationException("程序集名不能为空。");
         }
 
-        var resolver = new DefaultAssemblyResolver();
+        using var resolver = new DefaultAssemblyResolver();
         var templateDirectory = Path.GetDirectoryName(Path.GetFullPath(templatePath));
         if (!string.IsNullOrWhiteSpace(templateDirectory))
         {
@@ -28,6 +28,9 @@ internal static class DllAssemblyNameWriter
         using var assembly = AssemblyDefinition.ReadAssembly(templatePath, parameters);
         assembly.Name.Name = assemblyName;
         assembly.MainModule.Name = $"{assemblyName}.dll";
+        // Harmony resolves saved patch methods by module ID and metadata token.
+        // Two copies of the same template must not share that ID.
+        assembly.MainModule.Mvid = Guid.NewGuid();
         assembly.Write(outputPath, new WriterParameters { WriteSymbols = false });
     }
 }

@@ -7,6 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>CardImageModMaker</AssemblyName>
+    <Version>1.1.0</Version>
     <RootNamespace>CardImageModMaker</RootNamespace>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
@@ -14,13 +15,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Reference Include="Mono.Cecil">
-      <HintPath>D:\yaorz\tools\steam\steamapps\common\Slay the Spire 2\.nuget\packages\microsoft.net.illink.tasks\9.0.15\tools\net9.0\Mono.Cecil.dll</HintPath>
-      <Private>true</Private>
-    </Reference>
-  </ItemGroup>
-
-  <ItemGroup>
+    <Compile Remove="runtime/**/*.cs;tests/**/*.cs" />
+    <InternalsVisibleTo Include="CardImageModMaker.Tests" />
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
     <PackageReference Include="SkiaSharp" Version="2.88.9" />
   </ItemGroup>
 
